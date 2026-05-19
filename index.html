@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comet Courier</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f7f3dc;
+      --muted: #aeb7c4;
+      --panel: rgba(15, 22, 31, 0.82);
+      --line: rgba(255, 255, 255, 0.16);
+      --amber: #ffd166;
+      --mint: #70e4bc;
+      --coral: #ff6b6b;
+      --sky: #75c7ff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(255, 209, 102, 0.16), transparent 30%),
+        radial-gradient(circle at 82% 12%, rgba(112, 228, 188, 0.14), transparent 28%),
+        linear-gradient(145deg, #0b0f16 0%, #172332 48%, #151218 100%);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .game-shell {
+      width: min(94vw, 980px);
+      height: min(92vh, 720px);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 12px;
+      padding: 14px;
+    }
+
+    .topbar,
+    .bottombar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border-radius: 8px;
+      box-shadow: 0 16px 50px rgba(0, 0, 0, 0.24);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .ship-mark {
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+      background: conic-gradient(from 210deg, var(--amber), var(--mint), var(--sky), var(--amber));
+      clip-path: polygon(50% 0, 88% 78%, 50% 62%, 12% 78%);
+    }
+
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .stat {
+      min-width: 86px;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .stat strong {
+      color: var(--ink);
+      font-size: 16px;
+      margin-left: 4px;
+    }
+
+    .stage {
+      position: relative;
+      min-height: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
+      background: #101821;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: auto;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background:
+        linear-gradient(90deg, rgba(7, 11, 16, 0.66), rgba(7, 11, 16, 0.2) 52%, rgba(7, 11, 16, 0.72)),
+        linear-gradient(rgba(7, 11, 16, 0.12), rgba(7, 11, 16, 0.62));
+      transition: opacity 160ms ease, visibility 160ms ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .notice {
+      width: min(92%, 500px);
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(13, 20, 29, 0.9);
+      box-shadow: 0 22px 80px rgba(0, 0, 0, 0.42);
+      text-align: center;
+    }
+
+    .title-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 6px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      color: var(--mint);
+      background: rgba(112, 228, 188, 0.1);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .title-badge::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 16px var(--mint);
+    }
+
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(40px, 8vw, 74px);
+      line-height: 0.88;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .notice p {
+      margin: 0 auto 18px;
+      max-width: 34ch;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .menu-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 18px 0;
+    }
+
+    .menu-chip {
+      min-height: 58px;
+      padding: 9px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+    }
+
+    .menu-chip strong {
+      display: block;
+      margin-top: 3px;
+      color: var(--ink);
+      font-size: 16px;
+      text-transform: none;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 8px;
+      padding: 12px 16px;
+      min-width: 156px;
+      min-height: 44px;
+      cursor: pointer;
+      color: #10151b;
+      background: linear-gradient(135deg, var(--amber), var(--mint));
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 10px 26px rgba(112, 228, 188, 0.2);
+    }
+
+    button:focus-visible {
+      outline: 3px solid rgba(117, 199, 255, 0.72);
+      outline-offset: 3px;
+    }
+
+    .bottombar {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .keys {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    kbd {
+      min-width: 26px;
+      padding: 4px 7px;
+      border: 1px solid var(--line);
+      border-bottom-color: rgba(255, 255, 255, 0.32);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      text-align: center;
+      font: 700 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    @media (max-width: 680px) {
+      .game-shell {
+        width: 100vw;
+        height: 100vh;
+        padding: 8px;
+        gap: 8px;
+      }
+
+      .topbar,
+      .bottombar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .stats,
+      .keys {
+        justify-content: flex-start;
+      }
+
+      .stat {
+        min-width: 74px;
+      }
+
+      .notice {
+        padding: 18px;
+      }
+
+      .menu-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell" aria-label="Comet Courier game">
+    <section class="topbar">
+      <div class="brand">
+        <span class="ship-mark" aria-hidden="true"></span>
+        <span>Comet Courier</span>
+      </div>
+      <div class="stats" aria-live="polite">
+        <div class="stat">Score <strong id="score">0</strong></div>
+        <div class="stat">Best <strong id="best">0</strong></div>
+        <div class="stat">Fuel <strong id="fuel">100</strong></div>
+      </div>
+    </section>
+
+    <section class="stage">
+      <canvas id="game" width="960" height="560"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="notice">
+          <div class="title-badge" id="badge">New Route Open</div>
+          <h1 id="title">Comet Courier</h1>
+          <p id="message">Collect bright cargo, dodge red rocks, and keep enough fuel to finish another run.</p>
+          <div class="menu-strip">
+            <div class="menu-chip">Best<strong id="menuBest">0</strong></div>
+            <div class="menu-chip">Cargo<strong>+10</strong></div>
+            <div class="menu-chip">Boost<strong>Space</strong></div>
+          </div>
+          <button id="start">Start Run</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="bottombar">
+      <span>Yellow cargo scores. Blue fuel restores. Red rocks hurt.</span>
+      <div class="keys" aria-label="Controls">
+        <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
+        <kbd>Up</kbd><kbd>Left</kbd><kbd>Down</kbd><kbd>Right</kbd>
+        <kbd>Space</kbd>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.querySelector("#game");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.querySelector("#score");
+    const bestEl = document.querySelector("#best");
+    const fuelEl = document.querySelector("#fuel");
+    const menuBestEl = document.querySelector("#menuBest");
+    const overlay = document.querySelector("#overlay");
+    const badgeEl = document.querySelector("#badge");
+    const titleEl = document.querySelector("#title");
+    const messageEl = document.querySelector("#message");
+    const startButton = document.querySelector("#start");
+
+    const keys = new Set();
+    const rand = (min, max) => min + Math.random() * (max - min);
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+    const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+    let state;
+    let lastTime = 0;
+    let animationId = 0;
+    let best = Number(localStorage.getItem("comet-courier-best") || 0);
+    let audioCtx;
+    let musicTimer = 0;
+    let musicStarted = false;
+    let musicStep = 0;
+
+    function ensureAudio() {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return null;
+      if (!audioCtx) audioCtx = new AudioContext();
+      return audioCtx;
+    }
+
+    function unlockAudio() {
+      const audio = ensureAudio();
+      if (!audio) return Promise.resolve(null);
+      if (audio.state === "suspended") return audio.resume().then(() => audio);
+      return Promise.resolve(audio);
+    }
+
+    function playTone({ frequency, endFrequency, duration, type = "sine", volume = 0.14 }) {
+      const audio = ensureAudio();
+      if (!audio) return;
+      if (audio.state === "suspended") audio.resume();
+      const now = audio.currentTime;
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, now);
+      oscillator.frequency.exponentialRampToValueAtTime(endFrequency, now + duration);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+      oscillator.connect(gain);
+      gain.connect(audio.destination);
+      oscillator.start(now);
+      oscillator.stop(now + duration + 0.02);
+    }
+
+    function playPickupSound() {
+      playTone({ frequency: 520, endFrequency: 920, duration: 0.12, type: "triangle", volume: 0.12 });
+      window.setTimeout(() => {
+        playTone({ frequency: 780, endFrequency: 1240, duration: 0.1, type: "sine", volume: 0.08 });
+      }, 58);
+    }
+
+    function playFuelSound() {
+      playTone({ frequency: 320, endFrequency: 660, duration: 0.16, type: "triangle", volume: 0.11 });
+    }
+
+    function playHitSound() {
+      playTone({ frequency: 150, endFrequency: 48, duration: 0.2, type: "sawtooth", volume: 0.18 });
+      window.setTimeout(() => {
+        playTone({ frequency: 95, endFrequency: 42, duration: 0.14, type: "square", volume: 0.08 });
+      }, 34);
+    }
+
+    function playMusicTick() {
+      if (!musicStarted) return;
+      const melody = [392, 493.88, 587.33, 659.25, 587.33, 493.88, 440, 493.88];
+      const bass = [98, 130.81, 146.83, 130.81];
+      const note = melody[musicStep % melody.length];
+
+      playTone({
+        frequency: note,
+        endFrequency: note * 1.01,
+        duration: 0.16,
+        type: "triangle",
+        volume: 0.07
+      });
+
+      if (musicStep % 4 === 0) {
+        const bassNote = bass[Math.floor(musicStep / 4) % bass.length];
+        playTone({
+          frequency: bassNote,
+          endFrequency: bassNote,
+          duration: 0.34,
+          type: "sine",
+          volume: 0.045
+        });
+      }
+
+      musicStep += 1;
+    }
+
+    function startMusic() {
+      const audio = ensureAudio();
+      if (!audio || musicStarted) return;
+      musicStarted = true;
+      musicStep = 0;
+      unlockAudio().then(() => {
+        if (!musicStarted) return;
+        playMusicTick();
+        musicTimer = window.setInterval(playMusicTick, 240);
+      }).catch(() => {
+        musicStarted = false;
+      });
+    }
+
+    function stopMusic() {
+      if (musicTimer) window.clearInterval(musicTimer);
+      musicTimer = 0;
+      musicStarted = false;
+    }
+
+    function makeStars(count = 120) {
+      return Array.from({ length: count }, () => ({
+        x: rand(0, canvas.width),
+        y: rand(0, canvas.height),
+        r: rand(0.6, 2.1),
+        v: rand(18, 80),
+        c: Math.random() > 0.78 ? "#ffd166" : "#d9edf7"
+      }));
+    }
+
+    function resetState(running = true) {
+      state = {
+        running,
+        score: 0,
+        fuel: 100,
+        speed: 1,
+        shake: 0,
+        packageTimer: running ? 0 : 0.8,
+        fuelTimer: running ? 4 : 3,
+        rockTimer: running ? 0.5 : 1.1,
+        stars: makeStars(),
+        ship: { x: 170, y: canvas.height / 2, r: 18, vx: 0, vy: 0, invincible: 0 },
+        packages: running ? [] : [
+          { x: 620, y: 170, r: 13, spin: 0.2 },
+          { x: 800, y: 390, r: 13, spin: 1.1 }
+        ],
+        fuels: running ? [] : [
+          { x: 710, y: 275, r: 12, pulse: 0 }
+        ],
+        rocks: running ? [] : [
+          { x: 510, y: 370, r: 30, rot: 0.2, spin: -0.6, wobble: 0 },
+          { x: 875, y: 125, r: 24, rot: 1.4, spin: 0.8, wobble: 1 }
+        ]
+      };
+      syncHud();
+    }
+
+    function syncHud() {
+      scoreEl.textContent = state.score;
+      fuelEl.textContent = Math.max(0, Math.ceil(state.fuel));
+      bestEl.textContent = best;
+      menuBestEl.textContent = best;
+    }
+
+    function spawnPackage() {
+      state.packages.push({
+        x: canvas.width + 30,
+        y: rand(46, canvas.height - 46),
+        r: 13,
+        spin: rand(0, Math.PI)
+      });
+    }
+
+    function spawnFuel() {
+      state.fuels.push({
+        x: canvas.width + 30,
+        y: rand(54, canvas.height - 54),
+        r: 12,
+        pulse: rand(0, Math.PI)
+      });
+    }
+
+    function spawnRock() {
+      const size = rand(18, 38);
+      state.rocks.push({
+        x: canvas.width + size + 12,
+        y: rand(size + 10, canvas.height - size - 10),
+        r: size,
+        rot: rand(0, Math.PI),
+        spin: rand(-1.6, 1.6),
+        wobble: rand(0, Math.PI)
+      });
+    }
+
+    function update(dt) {
+      const ship = state.ship;
+      state.speed += dt * 0.025;
+      state.fuel -= dt * (3.8 + state.speed * 0.32);
+      state.shake = Math.max(0, state.shake - dt * 20);
+      ship.invincible = Math.max(0, ship.invincible - dt);
+
+      let ax = 0;
+      let ay = 0;
+      if (keys.has("arrowleft") || keys.has("a")) ax -= 1;
+      if (keys.has("arrowright") || keys.has("d")) ax += 1;
+      if (keys.has("arrowup") || keys.has("w")) ay -= 1;
+      if (keys.has("arrowdown") || keys.has("s")) ay += 1;
+      if (keys.has(" ")) {
+        ax *= 1.4;
+        ay *= 1.4;
+        state.fuel -= dt * 4.5;
+      }
+
+      ship.vx += ax * 780 * dt;
+      ship.vy += ay * 780 * dt;
+      ship.vx *= Math.pow(0.08, dt);
+      ship.vy *= Math.pow(0.08, dt);
+      ship.x = clamp(ship.x + ship.vx * dt, ship.r + 4, canvas.width - ship.r - 4);
+      ship.y = clamp(ship.y + ship.vy * dt, ship.r + 4, canvas.height - ship.r - 4);
+
+      state.packageTimer -= dt;
+      state.fuelTimer -= dt;
+      state.rockTimer -= dt;
+      if (state.packageTimer <= 0) {
+        spawnPackage();
+        state.packageTimer = rand(0.55, 0.95) / Math.min(1.8, state.speed);
+      }
+      if (state.fuelTimer <= 0) {
+        spawnFuel();
+        state.fuelTimer = rand(4.8, 7.2);
+      }
+      if (state.rockTimer <= 0) {
+        spawnRock();
+        state.rockTimer = rand(0.62, 1.08) / Math.min(2.1, state.speed);
+      }
+
+      moveObjects(dt, 130 + state.speed * 58);
+
+      state.packages = state.packages.filter(item => {
+        if (distance(ship, item) < ship.r + item.r) {
+          state.score += 10;
+          state.fuel = clamp(state.fuel + 4, 0, 100);
+          playPickupSound();
+          return false;
+        }
+        return item.x > -40;
+      });
+
+      state.fuels = state.fuels.filter(fuel => {
+        if (distance(ship, fuel) < ship.r + fuel.r) {
+          state.score += 4;
+          state.fuel = clamp(state.fuel + 24, 0, 100);
+          playFuelSound();
+          return false;
+        }
+        return fuel.x > -40;
+      });
+
+      state.rocks = state.rocks.filter(rock => {
+        if (ship.invincible <= 0 && distance(ship, rock) < ship.r + rock.r * 0.75) {
+          state.fuel -= 24;
+          state.shake = 1;
+          ship.invincible = 1.05;
+          ship.vx -= 220;
+          playHitSound();
+          return rock.x > -60;
+        }
+        return rock.x > -60;
+      });
+
+      if (state.fuel <= 0) {
+        endGame();
+      }
+
+      syncHud();
+    }
+
+    function updateTitleScene(dt, time) {
+      state.ship.x = 190 + Math.sin(time / 1000) * 16;
+      state.ship.y = canvas.height / 2 + Math.sin(time / 680) * 30;
+      state.ship.vy = Math.cos(time / 680) * 80;
+      state.speed = 1.45;
+      moveObjects(dt, 120);
+      for (const item of state.packages) {
+        if (item.x < -40) {
+          item.x = canvas.width + rand(30, 180);
+          item.y = rand(70, canvas.height - 70);
+        }
+      }
+      for (const fuel of state.fuels) {
+        if (fuel.x < -40) {
+          fuel.x = canvas.width + rand(120, 260);
+          fuel.y = rand(70, canvas.height - 70);
+        }
+      }
+      for (const rock of state.rocks) {
+        if (rock.x < -60) {
+          rock.x = canvas.width + rand(50, 240);
+          rock.y = rand(70, canvas.height - 70);
+        }
+      }
+      syncHud();
+    }
+
+    function moveObjects(dt, baseScroll) {
+      const scroll = baseScroll * dt;
+      for (const star of state.stars) {
+        star.x -= star.v * dt * (0.7 + state.speed * 0.16);
+        if (star.x < -8) {
+          star.x = canvas.width + 8;
+          star.y = rand(0, canvas.height);
+        }
+      }
+
+      for (const item of state.packages) {
+        item.x -= scroll;
+        item.spin += dt * 3.3;
+      }
+      for (const fuel of state.fuels) {
+        fuel.x -= scroll * 0.94;
+        fuel.pulse += dt * 5;
+      }
+      for (const rock of state.rocks) {
+        rock.x -= scroll * 1.08;
+        rock.y += Math.sin(performance.now() / 430 + rock.wobble) * dt * 18;
+        rock.rot += rock.spin * dt;
+      }
+    }
+
+    function drawShip(ship) {
+      ctx.save();
+      ctx.translate(ship.x, ship.y);
+      ctx.rotate(ship.vy * 0.002);
+      const flicker = 10 + Math.sin(performance.now() / 70) * 4;
+
+      ctx.fillStyle = "rgba(255, 107, 107, 0.55)";
+      ctx.beginPath();
+      ctx.moveTo(-18, -8);
+      ctx.lineTo(-18 - flicker, 0);
+      ctx.lineTo(-18, 8);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = ship.invincible > 0 && Math.floor(ship.invincible * 12) % 2 ? "#ffffff" : "#f7f3dc";
+      ctx.beginPath();
+      ctx.moveTo(24, 0);
+      ctx.lineTo(-14, -17);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(-14, 17);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#75c7ff";
+      ctx.beginPath();
+      ctx.arc(3, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawPackage(item) {
+      ctx.save();
+      ctx.translate(item.x, item.y);
+      ctx.rotate(item.spin);
+      ctx.fillStyle = "#ffd166";
+      ctx.fillRect(-11, -11, 22, 22);
+      ctx.strokeStyle = "rgba(16, 21, 27, 0.55)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, -11);
+      ctx.lineTo(0, 11);
+      ctx.moveTo(-11, 0);
+      ctx.lineTo(11, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawFuel(fuel) {
+      const glow = 4 + Math.sin(fuel.pulse) * 2;
+      ctx.save();
+      ctx.translate(fuel.x, fuel.y);
+      ctx.fillStyle = "rgba(117, 199, 255, 0.18)";
+      ctx.beginPath();
+      ctx.arc(0, 0, fuel.r + glow + 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#75c7ff";
+      ctx.beginPath();
+      ctx.roundRect(-9, -13, 18, 26, 6);
+      ctx.fill();
+      ctx.fillStyle = "#10151b";
+      ctx.fillRect(-4, -16, 8, 4);
+      ctx.restore();
+    }
+
+    function drawRock(rock) {
+      ctx.save();
+      ctx.translate(rock.x, rock.y);
+      ctx.rotate(rock.rot);
+      ctx.fillStyle = "#ff6b6b";
+      ctx.beginPath();
+      for (let i = 0; i < 9; i++) {
+        const angle = i / 9 * Math.PI * 2;
+        const radius = rock.r * (0.72 + (i % 3) * 0.12);
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "rgba(16, 21, 27, 0.26)";
+      ctx.beginPath();
+      ctx.arc(-rock.r * 0.18, -rock.r * 0.12, rock.r * 0.18, 0, Math.PI * 2);
+      ctx.arc(rock.r * 0.2, rock.r * 0.16, rock.r * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.save();
+      if (state.shake > 0) {
+        ctx.translate(rand(-8, 8) * state.shake, rand(-8, 8) * state.shake);
+      }
+
+      const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      gradient.addColorStop(0, "#0b1018");
+      gradient.addColorStop(0.52, "#152538");
+      gradient.addColorStop(1, "#171319");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (const star of state.stars) {
+        ctx.fillStyle = star.c;
+        ctx.globalAlpha = 0.45 + star.r * 0.18;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+      ctx.lineWidth = 1;
+      for (let x = (performance.now() / 28) % 64; x < canvas.width; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x - 160, canvas.height);
+        ctx.stroke();
+      }
+
+      for (const item of state.packages) drawPackage(item);
+      for (const fuel of state.fuels) drawFuel(fuel);
+      for (const rock of state.rocks) drawRock(rock);
+      drawShip(state.ship);
+
+      ctx.restore();
+    }
+
+    function loop(time) {
+      if (!state.running) return;
+      const dt = Math.min(0.033, (time - lastTime) / 1000 || 0);
+      lastTime = time;
+      update(dt);
+      draw();
+      animationId = requestAnimationFrame(loop);
+    }
+
+    function titleLoop(time) {
+      if (state.running) return;
+      const dt = Math.min(0.033, (time - lastTime) / 1000 || 0);
+      lastTime = time;
+      updateTitleScene(dt, time);
+      draw();
+      animationId = requestAnimationFrame(titleLoop);
+    }
+
+    function showTitleScreen() {
+      cancelAnimationFrame(animationId);
+      resetState(false);
+      badgeEl.textContent = "New Route Open";
+      titleEl.textContent = "Comet Courier";
+      messageEl.textContent = "Collect bright cargo, dodge red rocks, and keep enough fuel to finish another run.";
+      startButton.textContent = "Start Run";
+      overlay.classList.remove("hidden");
+      lastTime = performance.now();
+      animationId = requestAnimationFrame(titleLoop);
+    }
+
+    function startGame() {
+      ensureAudio();
+      startMusic();
+      cancelAnimationFrame(animationId);
+      resetState(true);
+      overlay.classList.add("hidden");
+      lastTime = performance.now();
+      animationId = requestAnimationFrame(loop);
+      canvas.focus();
+    }
+
+    function endGame() {
+      state.running = false;
+      cancelAnimationFrame(animationId);
+      if (state.score > best) {
+        best = state.score;
+        localStorage.setItem("comet-courier-best", String(best));
+      }
+      syncHud();
+      badgeEl.textContent = "Run Complete";
+      titleEl.textContent = "Fuel Empty";
+      messageEl.textContent = `Score ${state.score}. Best ${best}.`;
+      startButton.textContent = "Retry";
+      overlay.classList.remove("hidden");
+      lastTime = performance.now();
+      animationId = requestAnimationFrame(titleLoop);
+    }
+
+    window.addEventListener("keydown", event => {
+      const key = event.key.toLowerCase();
+      if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+        event.preventDefault();
+      }
+      keys.add(key);
+      if (!state?.running && key === " ") startGame();
+    });
+
+    window.addEventListener("keyup", event => {
+      keys.delete(event.key.toLowerCase());
+    });
+
+    startButton.addEventListener("click", startGame);
+    showTitleScreen();
+  </script>
+</body>
+</html>
